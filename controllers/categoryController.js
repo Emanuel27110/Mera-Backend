@@ -121,14 +121,29 @@ export const uploadCategoryImage = async (req, res) => {
       await cloudinary.uploader.destroy(category.imagen.public_id);
     }
     
-    // Subir nueva imagen a Cloudinary
-    const result = await cloudinary.uploader.upload(req.file.path, {
-      folder: 'tienda-agus/categorias',
-      transformation: [
-        { width: 600, height: 400, crop: 'fill' },
-        { quality: 'auto' }
-      ]
-    });
+    // Subir nueva imagen a Cloudinary usando BUFFER (no path)
+    const uploadStream = () => {
+      return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'tienda-agus/categorias',
+            transformation: [
+              { width: 600, height: 400, crop: 'fill' },
+              { quality: 'auto' }
+            ]
+          },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
+        
+        // Usar buffer en lugar de path
+        stream.end(req.file.buffer);
+      });
+    };
+    
+    const result = await uploadStream();
     
     category.imagen = {
       url: result.secure_url,

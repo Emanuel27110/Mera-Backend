@@ -128,16 +128,29 @@ export const uploadProductImages = async (req, res) => {
       return res.status(400).json({ message: 'No se enviaron imágenes' });
     }
      
-    // Subir cada imagen a Cloudinary
-    const uploadPromises = req.files.map(file => {
-      return cloudinary.uploader.upload(file.path, {
-        folder: 'tienda-agus/productos',
-        transformation: [
-          { width: 800, height: 800, crop: 'limit' },
-          { quality: 'auto' }
-        ]
+    // Función helper para subir usando buffer
+    const uploadFromBuffer = (buffer) => {
+      return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'tienda-agus/productos',
+            transformation: [
+              { width: 800, height: 800, crop: 'limit' },
+              { quality: 'auto' }
+            ]
+          },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
+        
+        stream.end(buffer);
       });
-    });
+    };
+    
+    // Subir cada imagen a Cloudinary usando buffer
+    const uploadPromises = req.files.map(file => uploadFromBuffer(file.buffer));
     
     const results = await Promise.all(uploadPromises);
     
@@ -160,7 +173,6 @@ export const uploadProductImages = async (req, res) => {
     res.status(500).json({ message: 'Error al subir imágenes', error: error.message });
   }
 };
-
 // @desc    Actualizar producto (ADMIN)
 // @route   PUT /api/products/:id
 // @access  Private/Admin
@@ -270,6 +282,10 @@ export const deleteProductImage = async (req, res) => {
     res.status(500).json({ message: 'Error del servidor' });
   }
 };
+
+// @desc    Subir diseño personalizado
+// @route   POST /api/products/upload-custom-design
+// @access  Public
 export const uploadCustomDesign = async (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
@@ -278,13 +294,28 @@ export const uploadCustomDesign = async (req, res) => {
 
     const file = req.files[0];
 
-    const result = await cloudinary.uploader.upload(file.path, {
-      folder: 'tienda-agus/disenos-custom',
-      transformation: [
-        { width: 800, height: 800, crop: 'limit' },
-        { quality: 'auto' }
-      ]
-    });
+    // Función helper para subir usando buffer
+    const uploadFromBuffer = (buffer) => {
+      return new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          {
+            folder: 'tienda-agus/disenos-custom',
+            transformation: [
+              { width: 800, height: 800, crop: 'limit' },
+              { quality: 'auto' }
+            ]
+          },
+          (error, result) => {
+            if (error) reject(error);
+            else resolve(result);
+          }
+        );
+        
+        stream.end(buffer);
+      });
+    };
+
+    const result = await uploadFromBuffer(file.buffer);
 
     res.json({
       url: result.secure_url,
